@@ -4,8 +4,6 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class LoginTest extends TestCase
@@ -30,6 +28,7 @@ class LoginTest extends TestCase
 
         $response->assertRedirect('/client/dashboard');
         $this->assertAuthenticatedAs($user);
+        $this->followRedirects($response)->assertOk()->assertSee('Client Dashboard');
     }
 
     public function test_photographer_can_login_with_valid_credentials(): void
@@ -45,6 +44,7 @@ class LoginTest extends TestCase
 
         $response->assertRedirect('/photographer/dashboard');
         $this->assertAuthenticatedAs($user);
+        $this->followRedirects($response)->assertOk()->assertSee('Photographer Dashboard');
     }
 
     // ---------------------------------------------------------------
@@ -170,7 +170,7 @@ class LoginTest extends TestCase
 
         $response = $this->actingAs($user)->get('/login');
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('client.dashboard'));
+        $this->followRedirects($response)->assertOk();
     }
 }
-

@@ -37,7 +37,7 @@ class RegisterController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended('/client/dashboard');
+        return to_route($user->dashboardRouteName());
     }
 
     /**
@@ -51,7 +51,7 @@ class RegisterController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended('/photographer/dashboard');
+        return to_route($user->dashboardRouteName());
     }
 
     /**
@@ -62,7 +62,7 @@ class RegisterController extends Controller
      */
     protected function createUser(RegisterRequest $request, string $role): User
     {
-        $user = new User();
+        $user = new User;
         $user->full_name = $request->validated('full_name');
         $user->email = $request->validated('email');
         $user->phone = $request->validated('phone');
@@ -74,4 +74,3 @@ class RegisterController extends Controller
         return $user;
     }
 }
-

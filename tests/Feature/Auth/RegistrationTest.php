@@ -40,6 +40,7 @@ class RegistrationTest extends TestCase
 
         $response->assertRedirect('/client/dashboard');
         $this->assertAuthenticated();
+        $this->followRedirects($response)->assertOk()->assertSee('Client Dashboard');
 
         $this->assertDatabaseHas('users', [
             'email' => 'testuser@example.com',
@@ -56,6 +57,7 @@ class RegistrationTest extends TestCase
 
         $response->assertRedirect('/photographer/dashboard');
         $this->assertAuthenticated();
+        $this->followRedirects($response)->assertOk()->assertSee('Photographer Dashboard');
 
         $this->assertDatabaseHas('users', [
             'email' => 'photographer@example.com',
@@ -238,7 +240,7 @@ class RegistrationTest extends TestCase
 
         $response = $this->actingAs($user)->get('/register/client');
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('client.dashboard'));
+        $this->followRedirects($response)->assertOk();
     }
 }
-

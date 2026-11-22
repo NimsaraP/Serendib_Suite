@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -51,6 +52,18 @@ class User extends Authenticatable
     public function isPhotographer(): bool
     {
         return $this->role === 'photographer';
+    }
+
+    /**
+     * Resolve the dashboard destination without falling back to another role.
+     */
+    public function dashboardRouteName(): string
+    {
+        return match ($this->role) {
+            'client' => 'client.dashboard',
+            'photographer' => 'photographer.dashboard',
+            default => throw new AuthorizationException('Unsupported account role.'),
+        };
     }
 
     /**

@@ -34,7 +34,7 @@ class LoginController extends Controller
     /**
      * Handle an incoming authentication request.
      *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     public function login(LoginRequest $request): RedirectResponse
     {
@@ -73,19 +73,13 @@ class LoginController extends Controller
      */
     protected function redirectBasedOnRole(): RedirectResponse
     {
-        $user = Auth::user();
-
-        if ($user->isPhotographer()) {
-            return redirect()->intended('/photographer/dashboard');
-        }
-
-        return redirect()->intended('/client/dashboard');
+        return to_route(Auth::user()->dashboardRouteName());
     }
 
     /**
      * Ensure the login request is not rate limited.
      *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     protected function ensureIsNotRateLimited(Request $request): void
     {
@@ -109,8 +103,7 @@ class LoginController extends Controller
     protected function throttleKey(Request $request): string
     {
         return Str::transliterate(
-            Str::lower($request->string('email')) . '|' . $request->ip()
+            Str::lower($request->string('email')).'|'.$request->ip()
         );
     }
 }
-
