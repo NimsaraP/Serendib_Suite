@@ -97,5 +97,44 @@ class Booking extends Model
     {
         $query->where('booking_status', 'accepted');
     }
-}
 
+    public function scopeSearch(Builder $query, ?string $search, bool $includeClient = false): void
+    {
+        if ($search === null || trim($search) === '') {
+            return;
+        }
+        $term = '%'.trim($search).'%';
+        $reference = preg_match('/^(?:booking\s*)?#?\s*(\d+)$/i', trim($search), $matches) ? $matches[1] : null;
+        $query->where(function (Builder $match) use ($term, $reference, $includeClient) {
+            $match->whereHas('package', fn (Builder $package) => $package->where('package_name', 'like', $term));
+            if ($reference !== null) {
+                $match->orWhere('bookings.id', $reference);
+            }
+            if ($includeClient) {
+                $match->orWhereHas('client', fn (Builder $client) => $client->where('full_name', 'like', $term));
+            }
+        });
+    }
+
+    public function canBeDecided(): bool
+    {
+        return $this->booking_status === 'pending' && $this->event_status === 'upcoming'
+            && $this->event_date->isAfter(today());
+    }
+
+    public function canBeCancelled(): bool
+    {
+        return $this->canBeDecided();
+    }
+
+    public function canBeCompleted(): bool
+    {
+        return $this->booking_status === 'accepted' && $this->event_status === 'upcoming'
+            && $this->event_date->lessThanOrEqualTo(today());
+    }
+
+    public function canBeInvoiced(): bool
+    {
+        return $this->booking_status === 'accepted' && in_array($this->event_status, ['upcoming', 'completed'], true);
+    }
+}

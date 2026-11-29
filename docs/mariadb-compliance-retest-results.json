@@ -1,0 +1,99 @@
+{
+  "reviewDate": "2026-11-29",
+  "status": "passed",
+  "scope": "Final targeted Phase 1 compliance retest; synthetic data only",
+  "approval": "Explicit user approval to restart the existing isolated instance and write only to serendib_suite_qa",
+  "isolation": {
+    "host": "127.0.0.1",
+    "port": 13307,
+    "database": "serendib_suite_qa",
+    "engine": "MariaDB 10.4.32; InnoDB",
+    "restrictedUserVerified": true,
+    "grants": "USAGE globally; privileges only on the exact escaped serendib_suite_qa schema",
+    "privateDataDirectoryVerified": true,
+    "noDefaultsServerOptionVerified": true,
+    "resolvedConnectionAndActualPdoCheckedBeforeWrites": true,
+    "databaseUrlOverride": false,
+    "originalSchemaAbsentFromQaInstance": true,
+    "existingMigrations": 8,
+    "migrationsOrSeedersExecutedThisRetest": false,
+    "processConfiguration": "Temporary QA-only application key, database credentials, cookie, database sessions/cache, synchronous queue and array mail; .env unchanged",
+    "httpWorkers": [8871, 8872],
+    "timezone": "UTC unchanged; private QA clock reset before testing and advanced only for completion"
+  },
+  "workflow": {
+    "completedStages": 25,
+    "passedNamedAssertions": 102,
+    "httpStatusAssertions": "Additional expected-status checks executed at every request boundary",
+    "coverage": [
+      "Photographer and client registration, logout, login and correct dashboard destinations",
+      "Studio creation; owned package creation and included items; client exploration",
+      "Server-derived booking ownership and stored price; acceptance; invoice issuance from snapshot",
+      "Partial/full cumulative payments, derived status and client read-only invoices",
+      "Cross-user studio/package/booking/invoice access and mutation denial; opposite-role denial",
+      "Profile view/save, cancel destination with no write, optional-field clearing and restoration",
+      "Unchanged email without password; changed email with correct current password; login using changed email",
+      "Missing/wrong/array current password and duplicate email rejected without user changes",
+      "Real missing/invalid CSRF tokens rejected with HTTP 419",
+      "All protected profile fields and malformed/oversized editable fields rejected; HTML redirects render without HTTP 500",
+      "Guest/photographer profile restrictions and absence of a cross-user profile endpoint",
+      "Required owned studio; missing/foreign studio rejection; malformed package old input renders without HTTP 500",
+      "Synthetic standalone package/booking/invoice remain readable to owners; client discovery/new booking and activation blocked",
+      "Explicit owned-studio assignment permits a new booking with that studio and price; historical booking/invoice hashes unchanged",
+      "Invoice current-party labels and client contact information; no private photographer email exposed to client",
+      "Assigned photographer client contacts; unrelated users denied; profile edits preserve booking/invoice hashes",
+      "Scoped booking/invoice searches by reference/package, photographer-only client-name search, wildcard and injection-like terms",
+      "Malformed search rejection; page 2 preserves search, status and event filters for both roles",
+      "Completion on event date using QA-only clock; completed booking cannot reopen",
+      "Negative, excessive and decreasing cumulative payment updates rejected"
+    ]
+  },
+  "concurrency": {
+    "method": "Two independent PHP workers and authenticated sessions; third connection holds target rows; both HTTP database queries observed waiting before release",
+    "duplicateInvoice": {
+      "responses": [302, 422],
+      "observedWaitingQueries": 2,
+      "invoicesForBooking": 1,
+      "snapshotTotal": "1000.00"
+    },
+    "cumulativePayment": {
+      "submittedAmounts": ["400.00", "700.00"],
+      "responses": [422, 302],
+      "observedWaitingQueries": 2,
+      "finalAmountPaid": "700.00",
+      "paymentStatus": "Partially Paid",
+      "totalUnchanged": true
+    },
+    "profileEmailUniqueness": {
+      "responses": [422, 302],
+      "observedWaitingQueries": 2,
+      "usersWithCompetingEmail": 1,
+      "http500": false
+    },
+    "limitation": "Controlled overlapping requests verify these serialization paths; not production load testing or exhaustive interleaving proof"
+  },
+  "preservation": {
+    "priorQaBusinessRecordsUnchangedBySha256": 14,
+    "businessTablesCompared": ["users", "studios", "packages", "package_items", "bookings", "invoices"],
+    "qaDatabaseAndUserRetained": true,
+    "databaseDroppedOrOverwritten": false,
+    "originalDatabaseOperations": "None; every QA write used the isolated endpoint/schema and restricted QA user",
+    "originalDatabaseIndependentRowComparison": "Not performed; no original database connection was opened",
+    "protectedApplicationFiles": "Original .env, migrations, lockfiles, timezone and booking/invoice services preserved"
+  },
+  "regression": {
+    "phpunit": {"isolation": "Verified actual PDO SQLite :memory:, empty DB URL and no SQLite files", "passed": 400, "failed": 0, "assertions": 2386},
+    "vite": {"result": "passed", "version": "8.3.8", "warnings": [], "manifestPresent": true},
+    "pint": {"result": "passed", "mode": "--test", "changedPhpAndBladeFiles": 92},
+    "diffCheck": "passed",
+    "routes": {"total": 48, "nonVendor": 45, "named": 44, "portalAuthAndRoleMiddleware": "verified"},
+    "browserBaseline": "Existing 228 responsive and 71 keyboard checks retained; not rerun in this targeted retest"
+  },
+  "testHarnessNotes": [
+    "Checkpointed run resumed after correcting a missing required email in a synthetic studio request, invoice amount formatting expectation, photographer-own-header privacy expectation, and client-name search page selection. No application defects or source changes resulted.",
+    "An initial concurrent Vite/PHPUnit invocation produced one transient missing-font-file failure. The completed build was followed by a sequential full-suite run: all 400 tests passed. Do not rebuild assets concurrently with rendering tests."
+  ],
+  "shutdown": {"httpWorkersStopped": true, "isolatedMariaDbStoppedGracefully": true, "listeners8871_8872_13307Absent": true, "qaClockReset": true},
+  "scopeAcceptance": "Outstanding document/prototype/schema deviations remain pending group/lecturer acceptance; this test approval does not accept them",
+  "sanitization": "No passwords, keys, cookies, sessions, account emails, connection JSON, private data directory, database exports or original records included"
+}

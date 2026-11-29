@@ -32,7 +32,7 @@ class PackageRequest extends FormRequest
         return [
             'package_name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:10000'],
-            'studio_id' => ['nullable', 'integer', Rule::exists('studios', 'id')->where('photographer_id', $this->user()->id)],
+            'studio_id' => ['required', 'integer', Rule::exists('studios', 'id')->where('photographer_id', $this->user()->id)],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'duration_hours' => ['required', 'numeric', 'decimal:0,1', 'min:0.1', 'max:999.9'],
             'is_active' => ['required', 'boolean'],

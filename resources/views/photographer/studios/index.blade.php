@@ -1,15 +1,17 @@
-<x-dashboard-shell title="My Studios">
-    <a href="{{ route('photographer.studios.create') }}" class="mb-6 inline-block rounded-lg bg-brand-dark px-4 py-2 text-white">Create studio</a>
-    <div class="grid gap-4 sm:grid-cols-2">
-        @forelse ($studios as $studio)
-            <article class="rounded-xl border border-warm-border p-5">
-                <h2 class="mb-2 text-xl font-semibold"><a class="underline" href="{{ route('photographer.studios.show', $studio) }}">{{ $studio->studio_name }}</a></h2>
-                <p class="mb-3 break-words">{{ $studio->location }}</p>
-                <a href="{{ route('photographer.studios.edit', $studio) }}" class="underline">Edit studio</a>
-            </article>
-        @empty
-            <p>No studios yet. Create your first studio to share your location and contact details.</p>
-        @endforelse
-    </div>
+<x-dashboard-shell title="My Studios" description="Manage your studio information and contact details.">
+    <div class="page-actions"><p class="muted">{{ $studios->total() }} {{ Str::plural('studio', $studios->total()) }}</p><a href="{{ route('photographer.studios.create') }}" class="btn btn-primary">Create studio</a></div>
+    @if ($studios->isEmpty())
+        <x-ui.panel><x-ui.empty title="No studios yet" description="Create your first studio to share your location and contact details."><a class="btn btn-primary" href="{{ route('photographer.studios.create') }}">Create studio</a></x-ui.empty></x-ui.panel>
+    @else
+        <div class="card-grid">
+            @foreach ($studios as $studio)
+                <article class="explore-card"><div class="explore-card-body">
+                    <p class="eyebrow">Your studio</p><h2><a href="{{ route('photographer.studios.show', $studio) }}">{{ $studio->studio_name }}</a></h2>
+                    <p><x-ui.icon name="map-pin" /> {{ $studio->location }}</p><p>{{ Str::limit($studio->description, 150) }}</p>
+                    <div class="explore-card-footer"><a class="btn btn-soft" href="{{ route('photographer.studios.show', $studio) }}">View studio</a><a class="btn btn-secondary" href="{{ route('photographer.studios.edit', $studio) }}">Edit studio</a></div>
+                </div></article>
+            @endforeach
+        </div>
+    @endif
     <div class="mt-6">{{ $studios->links() }}</div>
 </x-dashboard-shell>

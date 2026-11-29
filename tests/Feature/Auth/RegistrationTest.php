@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
@@ -28,6 +29,66 @@ class RegistrationTest extends TestCase
             'password' => 'SecurePass123!',
             'password_confirmation' => 'SecurePass123!',
         ], $overrides);
+    }
+
+    public static function malformedNames(): array
+    {
+        $cases = [
+            'array first name' => [['first_name' => ['Unexpected']], ['first_name']],
+            'array last name' => [['last_name' => ['Unexpected']], ['last_name']],
+            'nested names' => [['first_name' => [['Unexpected']], 'last_name' => [['Unexpected']]], ['first_name', 'last_name']],
+            'array full name' => [['full_name' => ['Unexpected']], ['full_name']],
+            'empty array full name' => [['full_name' => []], ['full_name']],
+            'numeric first name' => [['first_name' => 123], ['first_name']],
+            'boolean last name' => [['last_name' => true], ['last_name']],
+            'malformed part with full name' => [['full_name' => 'Valid Full Name', 'first_name' => ['Unexpected']], ['first_name']],
+        ];
+        $data = [];
+        foreach (['client', 'photographer'] as $role) {
+            foreach ($cases as $name => [$overrides, $errors]) {
+                $data[$role.' '.$name] = [$role, $overrides, $errors];
+            }
+        }
+
+        return $data;
+    }
+
+    #[DataProvider('malformedNames')]
+    public function test_malformed_names_return_validation_errors_without_creating_users(string $role, array $overrides, array $errors): void
+    {
+        $payload = $this->validPayload(['first_name' => 'Nimsara', 'last_name' => 'Perera']);
+        unset($payload['full_name']);
+        $payload = array_replace($payload, $overrides);
+        $path = '/register/'.$role;
+
+        $response = $this->from($path)->post($path, $payload);
+        $response->assertRedirect($path);
+        $this->followRedirects($response)->assertOk()->assertSee('data-validation-summary', false);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertGuest();
+
+        $this->postJson($path, $payload)->assertUnprocessable()->assertJsonValidationErrors($errors);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertGuest();
+    }
+
+    public static function registrationRoles(): array
+    {
+        return [['client'], ['photographer']];
+    }
+
+    #[DataProvider('registrationRoles')]
+    public function test_split_names_still_register_and_reach_the_correct_dashboard(string $role): void
+    {
+        $payload = $this->validPayload(['first_name' => 'Nimsara', 'last_name' => 'Perera']);
+        unset($payload['full_name']);
+
+        $response = $this->post('/register/'.$role, $payload);
+        $response->assertSessionHasNoErrors()->assertRedirect(route($role.'.dashboard'));
+        $this->followRedirects($response)->assertOk();
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', ['full_name' => 'Nimsara Perera', 'role' => $role]);
+        $this->assertDatabaseCount('users', 1);
     }
 
     // ---------------------------------------------------------------

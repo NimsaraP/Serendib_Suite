@@ -1,50 +1,68 @@
-@props(['title'])
-
-<x-layouts.guest>
-    <x-slot:title>{{ $title }}</x-slot:title>
-    <x-slot:portalSubtitle>{{ $title }}</x-slot:portalSubtitle>
-
-    <section class="w-full max-w-4xl rounded-2xl border border-warm-border bg-warm-card p-6 sm:p-10">
-        <nav aria-label="Account navigation" class="mb-8 flex flex-wrap items-center gap-4">
-            <a href="{{ route('home') }}" class="underline">Home</a>
-            <a href="{{ route(auth()->user()->dashboardRouteName()) }}" @if (request()->routeIs('*.dashboard')) aria-current="page" @endif class="underline">Dashboard</a>
-            @if (auth()->user()->isPhotographer())
-                <a href="{{ route('photographer.studios.index') }}" @if (request()->routeIs('photographer.studios.*')) aria-current="page" @endif class="underline">Studios</a>
-                <a href="{{ route('photographer.packages.index') }}" @if (request()->routeIs('photographer.packages.*')) aria-current="page" @endif class="underline">Packages</a>
-            @endif
-            <form method="POST" action="{{ route('logout') }}" class="ml-auto">
-                @csrf
-                <button type="submit" class="rounded-lg bg-brand-dark px-4 py-2 text-white">Log out</button>
-            </form>
-        </nav>
-
-        <h1 class="mb-3 text-3xl font-semibold">{{ $title }}</h1>
-        @if (session('status'))
-            <p role="status" class="my-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-900">{{ session('status') }}</p>
-        @endif
-        @if ($errors->any())
-            <div role="alert" class="my-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
-                <p class="font-semibold">Please correct the following:</p>
-                <ul class="list-inside list-disc">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
+@props(['title', 'description' => null])
+@php
+    $photographer = auth()->user()->isPhotographer();
+    $portal = $photographer ? 'photographer' : 'client';
+    $links = $photographer
+        ? ['Dashboard' => ['dashboard', 'nav-dashboard'], 'Studios' => ['studios.index', 'nav-studios'], 'Packages' => ['packages.index', 'nav-packages'], 'Bookings' => ['bookings.index', 'nav-bookings'], 'Invoices' => ['invoices.index', 'nav-invoices']]
+        : ['Dashboard' => ['dashboard', 'nav-dashboard'], 'Explore studios' => ['studios.index', 'nav-studios'], 'Explore packages' => ['packages.index', 'nav-packages'], 'Bookings' => ['bookings.index', 'nav-bookings'], 'Invoices' => ['invoices.index', 'nav-invoices'], 'Client Profile' => ['profile.show', 'nav-dashboard']];
+@endphp
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head><x-app-head :title="$title" /></head>
+<body class="app-body role-{{ $portal }}">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="app-header">
+        <x-brand />
+        <button class="menu-toggle btn btn-secondary" type="button" data-menu-toggle aria-expanded="false" aria-controls="workspace-nav">Menu</button>
+        @unless ($photographer)
+            <nav id="workspace-nav" class="client-nav" aria-label="Account navigation">
+                @foreach ($links as $label => [$destination, $icon])
+                    @php($active = request()->routeIs($portal.'.'.explode('.', $destination)[0].'*'))
+                    <a href="{{ route($portal.'.'.$destination) }}" @if ($active) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+        @endunless
+        <x-account-menu />
+    </header>
+    <div class="app-workspace">
+        @if ($photographer)
+            <aside class="sidebar" id="workspace-nav">
+                <p class="workspace-label">Photographer workspace</p>
+                <nav aria-label="Account navigation">
+                    @foreach ($links as $label => [$destination, $icon])
+                        @php($active = request()->routeIs($portal.'.'.explode('.', $destination)[0].'*'))
+                        <a href="{{ route($portal.'.'.$destination) }}" @if ($active) aria-current="page" @endif><x-ui.icon :name="$icon" /><span>{{ $label }}</span></a>
                     @endforeach
-                </ul>
-            </div>
+                </nav>
+                <form method="POST" action="{{ route('logout') }}" class="sidebar-logout">@csrf<button type="submit"><x-ui.icon name="nav-logout" />Log out</button></form>
+            </aside>
         @endif
-        <p class="mb-6">Welcome, {{ auth()->user()->full_name }}.</p>
-
-        <dl class="mb-8 grid gap-4 sm:grid-cols-2">
-            <div>
-                <dt class="text-sm text-brand-muted">Email</dt>
-                <dd class="break-words">{{ auth()->user()->email }}</dd>
-            </div>
-            <div>
-                <dt class="text-sm text-brand-muted">Account role</dt>
-                <dd>{{ ucfirst(auth()->user()->role) }}</dd>
-            </div>
-        </dl>
-
-        {{ $slot }}
-    </section>
-</x-layouts.guest>
+        <div class="workspace-main">
+            @if ($photographer)<div class="workspace-band">{{ $title }}</div>@endif
+            {{ $hero ?? '' }}
+            <main id="main-content" class="page-content" tabindex="-1">
+                @unless (isset($hero))
+                    <header class="page-intro">
+                        @unless ($photographer)<p class="eyebrow">Your photography experience</p>@endunless
+                        <h1>{{ $title }}</h1>
+                        @if ($description)<p>{{ $description }}</p>@endif
+                    </header>
+                @endunless
+                @if (session('status'))
+                    <div class="notice notice-success" role="status">
+                        @if (session('status') === 'Booking request submitted.')<x-ui.icon name="booking-check" />@endif
+                        {{ session('status') }}
+                    </div>
+                @endif
+                @if ($errors->any())
+                    <div role="alert" class="notice notice-error" tabindex="-1" data-validation-summary>
+                        <p class="font-semibold">Please correct the following:</p>
+                        <ul class="list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                    </div>
+                @endif
+                {{ $slot }}
+            </main>
+        </div>
+    </div>
+</body>
+</html>

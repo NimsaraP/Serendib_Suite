@@ -19,7 +19,7 @@ class DashboardStatisticsTest extends TestCase
         $owner = User::factory()->photographer()->create();
         $studio = Studio::factory()->create(['photographer_id' => $owner->id]);
         $package = Package::factory()->create(['photographer_id' => $owner->id, 'studio_id' => $studio->id]);
-        Package::factory()->inactive()->create(['photographer_id' => $owner->id]);
+        Package::factory()->inactive()->create(['photographer_id' => $owner->id, 'studio_id' => $studio->id]);
         Booking::factory()->create(['package_id' => $package->id]);
         $booking = Booking::factory()->accepted()->create(['package_id' => $package->id]);
         Invoice::factory()->create(['booking_id' => $booking->id]);

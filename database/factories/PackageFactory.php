@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Package;
 use App\Models\PackageItem;
+use App\Models\Studio;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -16,7 +17,7 @@ class PackageFactory extends Factory
     {
         return [
             'photographer_id' => User::factory()->photographer(),
-            'studio_id' => null,
+            'studio_id' => fn (array $attributes) => Studio::factory()->create(['photographer_id' => $attributes['photographer_id']])->id,
             'package_name' => fake()->randomElement([
                 'Gold Wedding',
                 'Silver Portrait',
@@ -28,7 +29,7 @@ class PackageFactory extends Factory
                 'Birthday Bash',
                 'Corporate Headshots',
                 'Graduation Celebration',
-            ]) . ' Package',
+            ]).' Package',
             'description' => fake()->optional()->paragraph(),
             'price' => fake()->randomFloat(2, 50, 1500),
             'duration_hours' => fake()->randomElement([1.0, 2.0, 3.5, 4.0, 8.0]),
@@ -48,4 +49,3 @@ class PackageFactory extends Factory
         return $this->has(PackageItem::factory()->count($count), 'items');
     }
 }
-

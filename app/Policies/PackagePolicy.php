@@ -7,6 +7,11 @@ use App\Models\User;
 
 class PackagePolicy
 {
+    public function browse(User $user): bool
+    {
+        return $user->isClient();
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->isPhotographer();

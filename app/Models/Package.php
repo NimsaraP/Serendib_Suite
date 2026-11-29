@@ -75,5 +75,16 @@ class Package extends Model
     {
         $query->where('is_active', true);
     }
-}
 
+    public function scopeAvailable(Builder $query): void
+    {
+        $query->active()->whereHas('photographer', fn (Builder $owner) => $owner->where('role', 'photographer'))
+            ->whereHas('studio', fn (Builder $owner) => $owner
+                ->whereColumn('studios.photographer_id', 'packages.photographer_id'));
+    }
+
+    public function hasOwnedStudio(): bool
+    {
+        return $this->studio_id !== null && $this->studio()->where('photographer_id', $this->photographer_id)->exists();
+    }
+}

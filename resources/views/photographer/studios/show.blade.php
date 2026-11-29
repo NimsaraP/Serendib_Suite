@@ -1,12 +1,13 @@
 <x-dashboard-shell :title="$studio->studio_name">
-    <div class="mb-6 flex flex-wrap gap-4">
-        <a href="{{ route('photographer.studios.index') }}" class="underline">All studios</a>
-        <a href="{{ route('photographer.studios.edit', $studio) }}" class="underline">Edit studio</a>
-    </div>
-    <dl class="grid gap-5 sm:grid-cols-2">
-        <div><dt class="font-semibold">Location</dt><dd class="break-words">{{ $studio->location }}</dd></div>
-        <div><dt class="font-semibold">Contact email</dt><dd class="break-words">{{ $studio->contact_email }}</dd></div>
-        <div><dt class="font-semibold">Contact phone</dt><dd>{{ $studio->contact_phone ?: 'Not provided' }}</dd></div>
-        <div class="sm:col-span-2"><dt class="font-semibold">Description</dt><dd class="whitespace-pre-line break-words">{{ $studio->description ?: 'No description provided.' }}</dd></div>
-    </dl>
+    <div class="page-actions"><a class="btn btn-secondary" href="{{ route('photographer.studios.index') }}">All studios</a><a class="btn btn-primary" href="{{ route('photographer.studios.edit', $studio) }}">Edit studio</a></div>
+    <x-ui.panel title="Studio Details" description="Your studio information and public contact details.">
+        <dl class="detail-grid">
+            <div><dt>Studio name</dt><dd>{{ $studio->studio_name }}</dd></div>
+            <div><dt>Photographer</dt><dd>{{ auth()->user()->full_name }}</dd></div>
+            <div><dt>Location</dt><dd>{{ $studio->location }}</dd></div>
+            <div><dt>Contact email</dt><dd>{{ $studio->contact_email }}</dd></div>
+            <div><dt>Contact phone</dt><dd>{{ $studio->contact_phone ?: 'Not provided' }}</dd></div>
+            <div class="wide"><dt>Description</dt><dd class="whitespace-pre-line">{{ $studio->description ?: 'No description provided.' }}</dd></div>
+        </dl>
+    </x-ui.panel>
 </x-dashboard-shell>

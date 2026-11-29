@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -21,8 +22,17 @@ class RegisterRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (! $this->filled('full_name') && ($this->filled('first_name') || $this->filled('last_name'))) {
+            $firstName = $this->input('first_name');
+            $lastName = $this->input('last_name');
+
+            // Leave malformed values for the string validation rules to reject.
+            if (($firstName !== null && ! is_string($firstName))
+                || ($lastName !== null && ! is_string($lastName))) {
+                return;
+            }
+
             $this->merge([
-                'full_name' => trim($this->input('first_name', '').' '.$this->input('last_name', '')),
+                'full_name' => trim(($firstName ?? '').' '.($lastName ?? '')),
             ]);
         }
     }
@@ -30,7 +40,7 @@ class RegisterRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -45,4 +55,3 @@ class RegisterRequest extends FormRequest
         ];
     }
 }
-

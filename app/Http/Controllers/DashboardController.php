@@ -13,7 +13,7 @@ class DashboardController extends Controller
         return view('client.dashboard', ['stats' => [
             'Bookings' => $request->user()->clientBookings()->count(),
             'Pending bookings' => $request->user()->clientBookings()->pending()->count(),
-            'Invoices' => $request->user()->clientInvoices()->count(),
+            'Invoices' => Invoice::visibleTo($request->user())->count(),
         ]]);
     }
 
@@ -25,7 +25,7 @@ class DashboardController extends Controller
             'Active packages' => $request->user()->packages()->active()->count(),
             'Bookings' => $request->user()->photographerBookings()->count(),
             'Pending bookings' => $request->user()->photographerBookings()->pending()->count(),
-            'Invoices' => Invoice::whereHas('booking', fn ($query) => $query->where('photographer_id', $request->user()->id))->count(),
+            'Invoices' => Invoice::visibleTo($request->user())->count(),
         ]]);
     }
 }

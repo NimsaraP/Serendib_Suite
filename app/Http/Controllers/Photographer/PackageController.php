@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PackageController extends Controller
@@ -86,7 +87,13 @@ class PackageController extends Controller
 
     public function status(PackageStatusRequest $request, Package $package): RedirectResponse
     {
-        $package->update($request->validated());
+        DB::transaction(function () use ($request, $package) {
+            $package = Package::whereKey($package->id)->lockForUpdate()->firstOrFail();
+            if ($request->boolean('is_active') && ! $package->hasOwnedStudio()) {
+                throw ValidationException::withMessages(['is_active' => 'Assign a studio you own before activating this package.']);
+            }
+            $package->update($request->validated());
+        });
 
         return to_route('photographer.packages.show', $package)->with('status', 'Package availability updated.');
     }

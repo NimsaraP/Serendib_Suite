@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Booking;
+use App\Models\Invoice;
 use App\Models\Package;
 use App\Models\Studio;
 use App\Models\User;
@@ -90,7 +92,7 @@ class CsrfProtectionTest extends TestCase
     public function test_studio_and_package_mutations_reject_missing_and_invalid_csrf_tokens(): void
     {
         $studio = Studio::factory()->create();
-        $package = Package::factory()->create(['photographer_id' => $studio->photographer_id]);
+        $package = Package::factory()->create(['photographer_id' => $studio->photographer_id, 'studio_id' => $studio->id]);
         $this->actingAs($studio->photographer);
         $studioBefore = $studio->fresh()->getAttributes();
         $packageBefore = $package->fresh()->getAttributes();
@@ -135,5 +137,65 @@ class CsrfProtectionTest extends TestCase
             'duration_hours' => '1.0', 'is_active' => '1', 'items_text' => "Album\nGallery",
         ]);
         $this->followRedirects($response)->assertOk()->assertSee('CSRF Package')->assertSee('Gallery');
+    }
+
+    public function test_booking_writes_require_csrf_tokens(): void
+    {
+        $booking = Booking::factory()->create();
+        $this->actingAs($booking->client);
+        foreach ([route('client.bookings.store', $booking->package), route('client.bookings.cancel', $booking)] as $url) {
+            foreach ([[], ['_token' => 'wrong']] as $data) {
+                $method = str_ends_with($url, '/cancel') ? 'PATCH' : 'POST';
+                $this->withSession(['_token' => 'valid-token'])->call($method, $url, $data)->assertStatus(419);
+            }
+        }
+        $this->actingAs($booking->photographer);
+        $this->withSession(['_token' => 'valid-token'])->patch(route('photographer.bookings.update', $booking), ['action' => 'accept'])->assertStatus(419);
+        $this->assertSame('pending', $booking->fresh()->booking_status);
+        $this->assertDatabaseCount('bookings', 1);
+    }
+
+    public function test_valid_form_token_allows_booking_and_cancellation(): void
+    {
+        $package = Package::factory()->create();
+        $this->actingAs(User::factory()->create());
+        $page = $this->get(route('client.bookings.create', $package))->assertOk();
+        preg_match('/name="_token" value="([^"]+)"/', $page->getContent(), $matches);
+        $response = $this->post(route('client.bookings.store', $package), [
+            '_token' => $matches[1], 'event_date' => today()->addWeek()->toDateString(), 'event_location' => 'Galle',
+        ]);
+        $this->followRedirects($response)->assertOk();
+        $booking = Booking::sole();
+        $this->patch(route('client.bookings.cancel', $booking), ['_token' => $matches[1]])->assertRedirect();
+        $this->assertSame('cancelled', $booking->fresh()->booking_status);
+    }
+
+    public function test_invoice_creation_and_payment_updates_reject_missing_or_invalid_csrf_tokens(): void
+    {
+        $booking = Booking::factory()->accepted()->create();
+        $invoice = Invoice::factory()->create(['booking_id' => $booking->id]);
+        $this->actingAs($booking->photographer);
+        foreach ([['POST', route('photographer.invoices.store', $booking)], ['PATCH', route('photographer.invoices.payment', $invoice)]] as [$method, $url]) {
+            foreach ([[], ['_token' => 'invalid-token']] as $data) {
+                $this->withSession(['_token' => 'valid-token'])->call($method, $url, $data)->assertStatus(419);
+            }
+        }
+        $this->assertDatabaseCount('invoices', 1);
+        $this->assertSame('0.00', $invoice->fresh()->amount_paid);
+    }
+
+    public function test_invoice_form_tokens_allow_creation_and_manual_payment(): void
+    {
+        $booking = Booking::factory()->accepted()->create(['package_price' => '100.00']);
+        $this->actingAs($booking->photographer);
+        $page = $this->get(route('photographer.invoices.create', $booking))->assertOk();
+        preg_match('/name="_token" value="([^"]+)"/', $page->getContent(), $matches);
+        $this->assertNotEmpty($matches[1] ?? null);
+        $response = $this->post(route('photographer.invoices.store', $booking), ['_token' => $matches[1]]);
+        $this->followRedirects($response)->assertOk();
+        $invoice = Invoice::sole();
+        $response = $this->patch(route('photographer.invoices.payment', $invoice), ['_token' => $matches[1], 'amount_paid' => '100.00']);
+        $this->followRedirects($response)->assertOk()->assertSee('Paid')->assertDontSee('Save cumulative payment');
+        $this->assertSame('100.00', $invoice->fresh()->amount_paid);
     }
 }

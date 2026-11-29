@@ -21,9 +21,18 @@ class PackageManagementTest extends TestCase
     {
         return array_replace([
             'package_name' => 'Portrait Essentials', 'description' => 'A portrait session',
-            'studio_id' => null, 'price' => '250.00', 'duration_hours' => '1.5',
+            'studio_id' => auth()->user()?->studios()->value('id'), 'price' => '250.00', 'duration_hours' => '1.5',
             'is_active' => '1', 'items' => ['20 edited photos', 'Online gallery'],
         ], $overrides);
+    }
+
+    private function selectedOption(string $html, string $field): ?string
+    {
+        $document = new \DOMDocument;
+        @$document->loadHTML($html);
+        $option = (new \DOMXPath($document))->query('//select[@name="'.$field.'"]/option[@selected]')->item(0);
+
+        return $option?->getAttribute('value');
     }
 
     public function test_owner_can_create_view_and_edit_a_package_with_items(): void
@@ -47,13 +56,14 @@ class PackageManagementTest extends TestCase
         ]));
         $this->followRedirects($response)->assertOk()->assertSee('Album included')->assertDontSee('20 edited photos');
         $this->assertSame($studio->photographer_id, $package->fresh()->photographer_id);
-        $this->assertNull($package->fresh()->studio_id);
+        $this->assertSame($studio->id, $package->fresh()->studio_id);
         $this->assertSame(['Album included'], $package->items()->pluck('item_name')->all());
     }
 
     public function test_form_items_can_be_added_removed_and_edited_one_per_line(): void
     {
         $owner = User::factory()->photographer()->create();
+        Studio::factory()->create(['photographer_id' => $owner->id]);
         $this->actingAs($owner);
         $this->post(route('photographer.packages.store'), $this->payload(['items_text' => "  Album  \r\n\r\n Edited photos "]))->assertSessionHasNoErrors();
         $package = $owner->packages()->sole();
@@ -115,12 +125,13 @@ class PackageManagementTest extends TestCase
     public function test_studio_selection_must_belong_to_the_photographer(): void
     {
         $package = Package::factory()->create();
+        $studioId = $package->studio_id;
         $otherStudio = Studio::factory()->create();
         $this->actingAs($package->photographer);
         $data = $this->payload(['studio_id' => $otherStudio->id]);
         $this->post(route('photographer.packages.store'), $data)->assertSessionHasErrors('studio_id');
         $this->put(route('photographer.packages.update', $package), $data)->assertSessionHasErrors('studio_id');
-        $this->assertNull($package->fresh()->studio_id);
+        $this->assertSame($studioId, $package->fresh()->studio_id);
     }
 
     public function test_owner_can_deactivate_and_reactivate_without_changing_bookings_or_invoices(): void
@@ -234,6 +245,81 @@ class PackageManagementTest extends TestCase
         ]));
         $response->assertRedirect(route('photographer.packages.create'));
         $this->followRedirects($response)->assertOk()->assertSee('Keep album')->assertSee('Keep photos')->assertSee('Please correct the following:');
+    }
+
+    public static function malformedSelectors(): array
+    {
+        return [
+            'create array studio' => ['studio_id', false],
+            'edit array studio' => ['studio_id', true],
+            'create array availability' => ['is_active', false],
+            'edit array availability' => ['is_active', true],
+        ];
+    }
+
+    #[DataProvider('malformedSelectors')]
+    public function test_malformed_selectors_render_validation_redirects_without_changing_records(string $field, bool $editing): void
+    {
+        $studio = Studio::factory()->create();
+        $otherStudio = Studio::factory()->create(['photographer_id' => $studio->photographer_id]);
+        $package = Package::factory()->withItems(2)->inactive()->create(['photographer_id' => $studio->photographer_id, 'studio_id' => $studio->id]);
+        $before = $package->fresh()->getAttributes();
+        $items = $package->items()->orderBy('id')->get()->toArray();
+        $this->actingAs($studio->photographer);
+        $form = $editing ? route('photographer.packages.edit', $package) : route('photographer.packages.create');
+        $data = $this->payload(['studio_id' => (string) $otherStudio->id, $field => ['Unexpected']]);
+
+        $json = $editing
+            ? $this->putJson(route('photographer.packages.update', $package), $data)
+            : $this->postJson(route('photographer.packages.store'), $data);
+        $json->assertUnprocessable()->assertJsonValidationErrors($field);
+
+        $response = $editing
+            ? $this->from($form)->put(route('photographer.packages.update', $package), $data)
+            : $this->from($form)->post(route('photographer.packages.store'), $data);
+        $response->assertRedirect($form);
+        $page = $this->followRedirects($response)->assertOk()->assertSee('Please correct the following:');
+        if ($field === 'studio_id') {
+            $this->assertSame('1', $this->selectedOption($page->getContent(), 'is_active'));
+            $this->assertSame($editing ? (string) $studio->id : '', $this->selectedOption($page->getContent(), 'studio_id'));
+        } else {
+            $this->assertSame((string) $otherStudio->id, $this->selectedOption($page->getContent(), 'studio_id'));
+            $this->assertSame($editing ? '0' : '1', $this->selectedOption($page->getContent(), 'is_active'));
+        }
+        $this->assertDatabaseCount('packages', 1);
+        $this->assertDatabaseCount('package_items', 2);
+        $this->assertSame($before, $package->fresh()->getAttributes());
+        $this->assertSame($items, $package->items()->orderBy('id')->get()->toArray());
+    }
+
+    public static function validAvailabilityValues(): array
+    {
+        return [['0'], ['1'], [false], [true]];
+    }
+
+    #[DataProvider('validAvailabilityValues')]
+    public function test_valid_selector_old_input_is_preserved_after_other_validation_errors(string|bool $active): void
+    {
+        $studio = Studio::factory()->create();
+        $package = Package::factory()->withItems(2)->create(['photographer_id' => $studio->photographer_id]);
+        $before = $package->fresh()->getAttributes();
+        $items = $package->items()->orderBy('id')->get()->toArray();
+        $this->actingAs($studio->photographer);
+        foreach ([false, true] as $editing) {
+            $form = $editing ? route('photographer.packages.edit', $package) : route('photographer.packages.create');
+            $data = $this->payload(['studio_id' => (string) $studio->id, 'is_active' => $active, 'price' => '-1']);
+            $response = $editing
+                ? $this->from($form)->put(route('photographer.packages.update', $package), $data)
+                : $this->from($form)->post(route('photographer.packages.store'), $data);
+            $response->assertRedirect($form);
+            $page = $this->followRedirects($response)->assertOk()->assertSee('Please correct the following:');
+            $this->assertSame((string) $studio->id, $this->selectedOption($page->getContent(), 'studio_id'));
+            $this->assertSame((string) (int) $active, $this->selectedOption($page->getContent(), 'is_active'));
+        }
+        $this->assertDatabaseCount('packages', 1);
+        $this->assertDatabaseCount('package_items', 2);
+        $this->assertSame($before, $package->fresh()->getAttributes());
+        $this->assertSame($items, $package->items()->orderBy('id')->get()->toArray());
     }
 
     public function test_corrupt_studio_relationship_does_not_disclose_other_owners_studio(): void

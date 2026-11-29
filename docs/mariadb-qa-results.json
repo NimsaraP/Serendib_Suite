@@ -1,0 +1,63 @@
+﻿{
+    "date":  "2026-11-29",
+    "status":  "passed",
+    "database":  "serendib_suite_qa",
+    "endpoint":  "127.0.0.1:13307",
+    "server":  "MariaDB 10.4.32 / InnoDB",
+    "separate_temporary_data_directory_verified":  true,
+    "restricted_database_grants_verified":  true,
+    "original_database_absent_on_qa_server":  true,
+    "migrations":  8,
+    "stages":  17,
+    "checks":  31,
+    "workflows":  [
+                      "photographer registration, logout and login",
+                      "studio creation",
+                      "package creation with included items",
+                      "client registration, logout and login",
+                      "client studio and package exploration",
+                      "booking creation and price snapshot",
+                      "photographer booking acceptance",
+                      "invoice creation from booking snapshot",
+                      "partial payment recording",
+                      "full payment recording",
+                      "client own invoice visibility",
+                      "cross-user and opposite-role authorization denial",
+                      "concurrency booking preparation",
+                      "overlapping duplicate invoice HTTP requests",
+                      "overlapping cumulative payment HTTP requests",
+                      "invalid financial updates remain rejected",
+                      "booking completion on event date with QA-only clock"
+                  ],
+    "concurrency":  {
+                        "duplicateInvoice":  {
+                                                 "responses":  [
+                                                                   422,
+                                                                   302
+                                                               ],
+                                                 "observedWaitingQueries":  2
+                                             },
+                        "payments":  {
+                                         "responses":  [
+                                                           422,
+                                                           302
+                                                       ],
+                                         "observedWaitingQueries":  2
+                                     }
+                    },
+    "synthetic_record_counts":  {
+                                    "invoices":  3,
+                                    "users":  4,
+                                    "packages":  1,
+                                    "bookings":  3,
+                                    "studios":  1
+                                },
+    "application_timezone":  "UTC",
+    "qa_only_clock_for_completion":  "2026-12-06",
+    "application_code_modified":  false,
+    "environment_file_modified":  false,
+    "historical_migrations_modified":  false,
+    "qa_database_and_user_retained":  true,
+    "limitation":  "Phase 1 rubric unavailable; recorded MariaDB version is for local QA, not public deployment.",
+    "qa_workers_and_server_stopped":  true
+}

@@ -7,6 +7,7 @@ use App\Models\PackageItem;
 use App\Models\Studio;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -37,10 +38,10 @@ class PackageTest extends TestCase
         $this->assertSame('photographer', $package->photographer->role);
     }
 
-    public function test_package_can_optionally_belong_to_a_studio(): void
+    public function test_legacy_package_can_still_be_stored_without_a_studio(): void
     {
-        // Default package has null studio_id
-        $packageWithoutStudio = Package::factory()->create();
+        // Historical records remain compatible with the nullable schema.
+        $packageWithoutStudio = Package::factory()->create(['studio_id' => null]);
         $this->assertNull($packageWithoutStudio->studio_id);
         $this->assertNull($packageWithoutStudio->studio);
 
@@ -194,7 +195,7 @@ class PackageTest extends TestCase
             'photographer_id' => $photographer->id,
         ]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         $photographer->delete();
     }
 
@@ -206,7 +207,7 @@ class PackageTest extends TestCase
             'studio_id' => $studio->id,
         ]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         $studio->delete();
     }
 
@@ -220,4 +221,3 @@ class PackageTest extends TestCase
         $this->assertSame(0, PackageItem::count());
     }
 }
-

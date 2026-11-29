@@ -1,6 +1,1 @@
-<x-dashboard-shell title="Create Package">
-    <form method="POST" action="{{ route('photographer.packages.store') }}">
-        @csrf
-        @include('photographer.packages._form')
-    </form>
-</x-dashboard-shell>
+<x-dashboard-shell title="Create Package"><x-ui.panel title="Package Details" description="Enter the details, pricing and availability of your new photography package."><form method="POST" action="{{ route('photographer.packages.store') }}">@csrf @include('photographer.packages._form')</form></x-ui.panel></x-dashboard-shell>
